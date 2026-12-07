@@ -383,7 +383,7 @@ export const ION = {
 export const ION_KEYS = Object.keys(ION);
 
 // ---------------------------------------------------------------- the instrument being modelled
-// Each NUANCE instrument has its own aperture strip and probe sizes; the teaching instrument keeps the defaults.
+// Each preset instrument has its own aperture strip and probe sizes; the teaching instrument keeps the defaults.
 let INST = INSTRUMENTS.generic;
 const BASE = Object.fromEntries(ION_KEYS.map((k) => [k, { currents: [...ION[k].currents], d0: ION[k].d0 }]));
 export const instrument = () => INST;

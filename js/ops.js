@@ -4,7 +4,7 @@
 import * as P from './physics.js';
 import { newLamella, thinPass, LAM_STEPS, newCryoLamella, cryoPrep, cryoPass, CRYO_STEPS } from './mill.js';
 import { ION_MODES } from './sim.js';
-import { INSTRUMENTS, instrumentFor } from './instruments.js';
+import { INSTRUMENTS, instrumentFor, setTwin } from './instruments.js';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MODES = ['se', 'inlens', 'bse', 'ebsd', 'tkd', 'eds', 'fib', 'mill', 'gis', 'sv', 'lam', 'cryo', 'mc'];
@@ -54,7 +54,7 @@ export function specState(S, sim, v) {
 // switching mode moves the stage and the detectors as an operator would
 export function modeState(S, sim, m, prev = S.mode) {
   if (!MODES.includes(m) || m === prev) return false;
-  // a mode this instrument cannot do moves to the NUANCE instrument that can (EBSD, TKD and cryo are on the Hydra)
+  // a mode this instrument cannot do moves to the preset instrument that can (EBSD, TKD and cryo are on the Hydra)
   if (!P.instrument().modes.includes(m)) setInstrument(S, sim, instrumentFor({ mode: m }, S.inst));
   S.mode = m;
   const ionish = ION_MODES.includes(m) || m === 'sv';
@@ -90,7 +90,7 @@ export function modeState(S, sim, m, prev = S.mode) {
 export function setIon(S, sim, k) {
   if (!P.ION[k]) return false;
   const was = S.icur, wasSrc = P.ION[S.ion].src;
-  // an ion this instrument does not have: go to the NUANCE instrument that has it (Ga: Helios 5 UC; Xe, Ar, O, N: Hydra)
+  // an ion this instrument does not have: go to the preset instrument that has it (Ga: Helios 5 UC; Xe, Ar, O, N: Hydra)
   if (!P.instrument().ions.includes(k)) setInstrument(S, sim, instrumentFor({ ion: k }, S.inst));
   S.ion = k;
   // keep a similar current (the plasma column's smallest probes are larger, its largest currents far higher)
@@ -241,6 +241,8 @@ export function applyOp(S, sim, op, hooks = {}) {
       break;
     }
     case 'inst': setInstrument(S, sim, op.v); break;
+    // your own twin: a definition (js/instruments.js, makeTwin), then switch to it
+    case 'twin': { const r = setTwin(op.v, op.from ?? 'generic'); op.warnings = r.warnings; setInstrument(S, sim, 'custom'); break; }
     case 'chip':
       if (op.k === 'ion') setIon(S, sim, op.v);
       else if (op.k === 'gas' && (op.v === 'none' || P.instrument().etch.includes(op.v))) S.gas = op.v;

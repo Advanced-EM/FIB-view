@@ -17,7 +17,8 @@ export const SCRIPT_API = 1;
 const SPECS = P.SPEC_KEYS;
 const CHALLENGES = ['sem-focus-stig', 'fib-focus-stig', 'eucentric'];
 const SETTINGS = {
-  instrument: 'h5uc (Helios 5 UC, Ga), hydra (Helios 5 Hydra CX plasma: Xe, Ar, O, N; EBSD; cryo), h600 (Helios NanoLab 600, Ga) or generic (teaching: everything)',
+  instrument: 'h5uc (Helios 5 UC, Ga), hydra (Helios 5 Hydra CX plasma: Xe, Ar, O, N; EBSD; cryo), custom (your own twin, once defined) or generic (teaching: everything)',
+  twin: 'your own digital twin: a dict in the fib-view-twin/1 format (ions, ionKV, ionCurrents, fibRes, semRes, eds, ebsd, gis, etch, cryo, modes; see the exhibit\'s Save twin); switches to it',
   mode: MODES.join(', '), specimen: SPECS.join(', '), kV: 'electron beam, 0.5–30', current_pA: 'electron probe current', wd_mm: 'working distance',
   tilt_deg: 'stage tilt (52: ion beam normal to the surface)', fov_um: 'field of view', focus_um: 'electron focus', stage_z_um: 'height above/below the coincidence point',
   ion: 'Ga, Xe, Ar, N, O', ion_kV: 'ion beam, 1–30', ion_current_pA: 'snaps to the aperture strip', ion_focus_um: 'ion focus', stig: 'electron stigmator', ion_stig: 'ion stigmator', detector: 'ise or si (ion image)',
@@ -29,7 +30,8 @@ export function settingsToOps(a) {
   const bad = Object.keys(a).filter((k) => !(k in SETTINGS));
   if (bad.length) throw new Error(`unknown setting ${bad.join(', ')}. Settings: ${Object.keys(SETTINGS).join(', ')}`);
   const ops = [];
-  if (a.instrument !== undefined) { if (!['h5uc', 'hydra', 'h600', 'generic'].includes(a.instrument)) throw new Error('instrument must be h5uc, hydra, h600 or generic'); ops.push({ op: 'inst', v: a.instrument }); }
+  if (a.instrument !== undefined) { if (!['h5uc', 'hydra', 'custom', 'generic'].includes(a.instrument)) throw new Error('instrument must be h5uc, hydra, custom or generic'); ops.push({ op: 'inst', v: a.instrument }); }
+  if (a.twin !== undefined) { if (!a.twin || typeof a.twin !== 'object') throw new Error('twin must be a dict (fib-view-twin/1)'); ops.push({ op: 'twin', v: a.twin }); }
   if (a.specimen !== undefined) { if (!SPECS.includes(a.specimen)) throw new Error(`specimen must be one of ${SPECS.join(', ')}`); ops.push({ op: 'spec', v: a.specimen }); }
   if (a.mode !== undefined) { if (!MODES.includes(a.mode)) throw new Error(`mode must be one of ${MODES.join(', ')}`); ops.push({ op: 'mode', v: a.mode }); }
   if (a.ion !== undefined) { if (!P.ION[a.ion]) throw new Error('ion must be Ga, Xe, Ar, N or O'); ops.push({ op: 'chip', k: 'ion', v: a.ion }); }
