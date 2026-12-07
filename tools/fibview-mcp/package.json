@@ -1,5 +1,6 @@
 {
   "name": "fibview-mcp",
+  "author": "Roberto dos Reis",
   "version": "0.1.0",
   "private": true,
   "description": "MCP server that lets an AI agent drive the FIB-view dual-beam (FIB-SEM) digital twin: live in the exhibit, or headless.",

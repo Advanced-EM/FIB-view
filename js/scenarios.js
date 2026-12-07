@@ -128,7 +128,7 @@ export const SCENARIOS = {
       const { S, sim } = api;
       api.setSpec('cell');
       api.setMode('cryo');
-      // at NUANCE the cryo stage is on the Hydra plasma FIB: xenon
+      // a plasma FIB cryo lamella: xenon
       Object.assign(S, { ion: 'Xe', ikV: 30, cryoAngle: 12, cryoRelief: true, cryoT: -183, anticontam: true, kV: 3, current: 25, clarity: 'edu' });
       const C = newCryoLamella(rng);
       C.t = C.t0 = Math.round(4200 + rng() * 2400);

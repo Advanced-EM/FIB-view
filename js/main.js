@@ -20,13 +20,17 @@ import { ScriptCore, b64, stateSummary } from './scripting.js';
 import { PythonIDE } from './ide.js';
 import { Narrator } from './narration.js';
 import { Recon3D } from './recon3d.js';
-import { INSTRUMENTS, INST_KEYS } from './instruments.js';
+import { INSTRUMENTS, instKeys, setTwin } from './instruments.js';
+import { TwinEditor } from './twinedit.js';
 import { SUPPORT, AGENT } from './config.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* private mode */ } return null; };
+
+// your own digital twin, kept in this browser between visits (the exhibit still opens on the teaching instrument)
+try { const d = store('fibview.twin'); if (d) setTwin(JSON.parse(d)); } catch { /* a broken twin is ignored */ }
 
 // ------------------------------------------------------------------ state
 const S = defaultState();
@@ -180,7 +184,7 @@ const CONTROLS = [
   { exp: 'tour', title: 'Fly through the dual beam', desc: 'From the electron gun and the ion source down to the coincidence point.', icon: 'path' },
   { sec: 'Training scenarios' },
   { p: 'Tasks with a hidden answer, as on a real instrument. With your consent the session is recorded (no personal data) to study how people run a FIB-SEM; you can download it, replay it, or share it with the research dataset on Hugging Face.' },
-  { buttons: Object.entries(SCENARIOS).map(([id, s]) => [`scn:${id}`, s.title]) },
+  { buttons: Object.entries(SCENARIOS).map(([id, s]) => [`scn:${id}`, s.title]), grid: true },
   { buttons: [['replayFile', 'Replay a session file…'], ['lastSession', 'Download last session']] },
   { sec: 'Voice and agent' },
   { p: 'Turn on AI mode with the brain button (or <kbd>/</kbd>) and type a command, or hold <kbd>M</kbd> and say it: "switch to xenon", "mill a cross-section", "deposit 1 micron of platinum", "thin to 100 nm", "what is the sputter yield?". Close misses are confirmed before they run. Connect an AI agent (tools/fibview-mcp) to answer questions and run the instrument with you.' },
@@ -188,14 +192,14 @@ const CONTROLS = [
   { sec: 'Python scripting' },
   { p: 'Script the instrument in Python: set both beams, mill and deposit, acquire NumPy data, run analyses, and test automation against a hidden error (challenges). The IDE runs Python in this browser; the same scripts run on a desktop with <code>tools/fibview-py</code>. Shortcut <kbd>P</kbd>.' },
   { buttons: [['ide', 'Open the Python IDE']] },
-  // the digital twin of NUANCE's dual beams (Northwestern EPIC-FIB): off the front page; the exhibit runs on the
-  // teaching instrument (every ion, detector and the cryo stage) until a visitor picks one here
-  { sec: 'Digital twin · NUANCE' },
-  { p: 'Run the exhibit as one of the dual beams at NUANCE (Northwestern): their ion species, currents, detectors, gases and resolution. Asking for something an instrument lacks moves to the one that has it.' },
-  { chips: 'inst', opts: INST_KEYS.map((k) => [k, INSTRUMENTS[k].short]) },
-  { p: '', pFn: () => { const I = INST(); return I.key === 'generic' ? I.role : `${I.name}${I.room ? ` · NUANCE EPIC-FIB, ${I.room}` : ''}. ${I.role}`; } },
-  { buttons: [['specSheet', 'Spec sheet']] },
-  { exp: 'nuance', title: 'NUANCE benchmark: an hour of silicon', desc: 'The Hydra at 2.5 µA of xenon against the Helios 600 at 21 nA of gallium, as measured at NUANCE.', icon: 'ions' },
+  // the digital twin: off the front page; the exhibit runs on the teaching instrument (every ion, detector and the
+  // cryo stage) until a visitor picks a preset or builds their own here
+  { sec: 'Digital twin' },
+  { p: 'Run the exhibit as a specific dual beam, with its ion species, currents, detectors, gases and resolution: pick a preset, or build your own twin from any of them, change the parameters, and save it as a file.' },
+  { chips: 'inst', dynOpts: () => instKeys().map((k) => [k, INSTRUMENTS[k].short]) },
+  { p: '', pFn: () => { const I = INST(); return I.key === 'generic' || I.key === 'custom' ? I.role : `${I.name}. ${I.role}`; } },
+  { buttons: [['specSheet', 'Spec sheet'], ['twinEdit', 'Edit my twin…']] },
+  { buttons: [['twinLoad', 'Load twin…'], ['twinSave', 'Save twin']] },
   { sec: 'Session & data' },
   { buttons: [['saveSession', 'Save session'], ['loadSession', 'Load session'], ['exportData', 'Export data (.npz)']] },
   { sec: 'Instrument readout' },
@@ -233,7 +237,7 @@ function build() {
       el.innerHTML = `${c.label ? `<div class="row"><label>${c.label}</label></div>` : ''}<div class="chips${c.small ? ' small' : ''}"></div>`;
       bound.push({ c, el, box: el.querySelector('.chips') });
     } else if (c.buttons) {
-      el = document.createElement('div'); el.className = 'ctl buttons';
+      el = document.createElement('div'); el.className = 'ctl buttons' + (c.grid ? ' grid' : '');
       for (const [id, text] of c.buttons) { const b = document.createElement('button'); b.className = 'btn'; b.dataset.act = id; b.textContent = text; b.addEventListener('click', () => action(id)); el.appendChild(b); }
       bound.push({ c, el });
     } else if (c.toggles) {
@@ -307,7 +311,7 @@ function refresh() {
   document.querySelectorAll('[data-act="millToggle"]').forEach((b) => (b.textContent = sim.mill.active ? 'Stop' : 'Start'));
   document.querySelectorAll('.modes button').forEach((b) => {
     b.classList.toggle('on', b.dataset.mode === S.mode);
-    // modes the instrument cannot do stay clickable: they move to the NUANCE instrument that can
+    // modes the instrument cannot do stay clickable: they move to the preset instrument that can
     const away = !INST().modes.includes(b.dataset.mode);
     b.classList.toggle('away', away);
     if (b.dataset.mode === 'inlens') b.firstChild.textContent = INST().key === 'generic' ? 'In-lens' : 'TLD';
@@ -351,8 +355,31 @@ function setInstrument(k, why = '') {
   refresh(); explain('inst');
   if (why) note(`Now on the ${INST().short}`, why);
 }
-// say so when a request moved the exhibit to another NUANCE instrument
-function noteSwitch(was, what) { if (S.inst !== was) note(`Now on the ${INST().short}`, `${what} is on the <b>${INST().name}</b> at NUANCE, not on the ${INSTRUMENTS[was].short}: the exhibit switched instruments.`); }
+// say so when a request moved the exhibit to another instrument
+function noteSwitch(was, what) { if (S.inst !== was) note(`Now on the ${INST().short}`, `${what} is not on the ${INSTRUMENTS[was]?.short ?? 'previous instrument'}, so the exhibit switched to the <b>${INST().name}</b>, which has it.`); }
+// your own twin: use a definition (from the editor, a file or a session), keep it in this browser, switch to it
+function useTwin(def, from = 'generic') {
+  const r = setTwin(def, from);
+  store('fibview.twin', JSON.stringify(r.inst.def));
+  const was = S.inst;
+  OPS.setInstrument(S, sim, 'custom');
+  if (scn.recorder.active) scn.recorder.event('instrument', { from: was, to: 'custom' });
+  refresh(); explain('inst');
+  return r;
+}
+function saveTwin(def = INSTRUMENTS.custom?.def) {
+  if (!def) return note('No twin yet', 'Press <b>Edit my twin…</b> to make one from any of the instruments.');
+  const name = (def.short || 'twin').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  download(new Blob([JSON.stringify(def, null, 1)], { type: 'application/json' }), `fib-view-twin-${name || 'twin'}.json`);
+}
+function loadTwinFile(text) {
+  const o = JSON.parse(text);
+  if (o.format && !String(o.format).startsWith('fib-view-twin')) throw new Error('not a FIB-view twin file');
+  const r = useTwin(o);
+  if (!twinEd.el.hidden) twinEd.open(r.inst.def);
+  note(`Twin loaded · ${esc(r.inst.short)}`, `${esc(r.inst.name)} is now the instrument.${r.warnings.length ? ` Adjusted: ${esc(r.warnings.join('; '))}.` : ''} Press <b>Edit my twin…</b> to change it.`);
+}
+const twinEd = new TwinEditor({ onApply: (def) => useTwin(def), onSave: (def) => saveTwin(def), onLoad: () => $('#fileTwin').click() });
 function setSpec(v) { OPS.specState(S, sim, v); refresh(); explain('spec'); }
 function setMode(m) {
   if (m === S.mode) return;
@@ -403,21 +430,11 @@ function action(id) {
   if (id === 'cryoCoat') { const r = OPS.cryoCoat(S, sim); explainCryo(r ? 'coat' : null); refresh(); }
   if (id === 'cryolam') {
     OPS.modeState(S, sim, 'cryo', S.mode); OPS.specState(S, sim, 'cell'); OPS.modeState(S, sim, 'cryo', 'x');
-    // on a NUANCE instrument the cryo stage is on the Hydra plasma FIB (no gallium); the teaching instrument keeps Ga
+    // on the presets the cryo stage is on the Hydra plasma FIB (no gallium); the teaching instrument keeps Ga
     if (S.inst !== 'generic') OPS.setIon(S, sim, 'Xe');
     Object.assign(S, { ikV: 30, cryoAngle: 12, cryoRelief: true, cryoI: P.nearestCurrent(S.ion, 1000), cryoTarget: 2500, cryoT: INST().cryo?.minC ?? -190, anticontam: true });
     sim.invalidate('all'); refresh();
     note('Experiment · cryo lamella', 'Yeast cells frozen in <b>vitreous ice</b> on a gold grid, on a stage at −190 °C. First <b>Run next step</b> through the preparation: sputter coat (watch the charging in the SEM image disappear), the cold GIS layer, the milling angle and the relief cuts. Then mill both boxes, stepping the current down as the lamella thins: e.g. 1 nA → 2.5 µm, 300 pA → 800 nm, 100 pA → 400 nm, 30–50 pA → 200 nm. Finish with a sputter coat. Too much current on a thin slab warms it and the ice crystallises; dawdle and contamination grows on the faces.');
-  }
-  if (id === 'nuance') {
-    // the benchmark of NUANCE's 2024 tech talk: one hour of milling silicon on the Hydra (Xe⁺ 2.5 µA)
-    OPS.setInstrument(S, sim, 'hydra');
-    OPS.specState(S, sim, 'chip'); OPS.modeState(S, sim, 'mill', S.mode); OPS.setIon(S, sim, 'Xe');
-    Object.assign(S, { cx: 0, cy: 0, fov: 360, tilt: 52, icur: 2.5e6 });
-    const p = OPS.addPattern(S, sim, { shape: 'rect', x: 0, y: 0, w: 150, h: 150, depth: 100, I: 2.5e6 });
-    sim.mill.start(); sim.invalidate('ion'); refresh();
-    const vXe = P.sputter('Xe', 'Si', 30).Yv * 2.5e6 * 3.6, vGa = P.sputter('Ga', 'Si', 30).Yv * 21000 * 3.6;
-    note('Experiment · one hour of silicon', `NUANCE compared its two FIBs by milling silicon for one hour: <b>3.0 × 10⁶ µm³</b> with Xe⁺ at 2.5 µA on the Hydra against <b>6.4 × 10⁴ µm³</b> with Ga⁺ at 21 nA on the Helios 600, about 50× more. The twin's yields give ${(vXe / 1e6).toFixed(1)} × 10⁶ µm³ for xenon, as measured, and ${(vGa / 1e4).toFixed(1)} × 10⁴ µm³ for gallium: NUANCE's gallium run removed about ${(6.4e4 / vGa).toFixed(1)}× the textbook silicon yield. Here a 150 × 150 µm box, 100 µm deep in silicon, runs at 2.5 µA (about ${(p.tEst / 60).toFixed(0)} min of instrument time, shown sped up).`);
   }
   if (id === 'cryoions') {
     OPS.setInstrument(S, sim, 'generic');
@@ -429,8 +446,11 @@ function action(id) {
   }
   if (id === 'specSheet') {
     const I = INST(), rows = [['Electron column', I.ecol], ['Ion column', I.icol], ...I.spec, ['Detectors', Object.values(I.detectors).filter(Boolean).join(' · ')], ['Manipulator', I.manipulator], ...(I.extras.length ? [['Also', I.extras.join(' · ')]] : []), ['Geometry', 'columns 52° apart, coincidence point at 4 mm working distance']];
-    note(`Spec sheet · ${esc(I.name)}`, `<table class="data">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>${I.typical.length ? `<small>Not stated by NUANCE, so the manufacturer's typical values are used for: ${esc(I.typical.join('; '))}.</small>` : ''}`);
+    note(`Spec sheet · ${esc(I.name)}`, `<table class="data">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>${I.key === 'custom' ? '' : '<small>Typical manufacturer specifications for this model; a given instrument may differ.</small>'}`);
   }
+  if (id === 'twinEdit') twinEd.open(INSTRUMENTS.custom?.def);
+  if (id === 'twinSave') saveTwin();
+  if (id === 'twinLoad') $('#fileTwin').click();
   if (id === 'agent') return agent.connected || agent.status === 'connecting' ? agent.disconnect() : agent.connect();
   if (id === 'voiceHelp') voice.flash(`<b>What can I say?</b><p>${esc(HELP)}</p>`, 12000);
   if (id === 'ide') ide.toggle();
@@ -466,7 +486,7 @@ function action(id) {
     note('Experiment · cross-section', `Three patterns run in turn: a <b>Pt cap</b> over the region of interest, a <b>regular cross-section</b> at 9 nA (a staircase trench, deepest at the face), and a <b>cleaning cross-section</b> at 0.8 nA that polishes the face. The SEM image on the right looks into the trench at 52°: watch the passivation, the copper wiring levels, the tungsten vias and the silicon appear on the face. ${p1 ? '' : ''}`);
   }
   if (id === 'species') {
-    // three species on one specimen: only the teaching instrument has them all (at NUANCE, Ga is on the Helios 5 UC)
+    // three species on one specimen: only the teaching instrument has them all
     OPS.setInstrument(S, sim, 'generic');
     OPS.specState(S, sim, 'nmc');
     OPS.modeState(S, sim, 'mill', S.mode);
@@ -474,7 +494,7 @@ function action(id) {
     for (const [k, x] of [['Ga', -12], ['Xe', 0], ['O', 12]]) { OPS.setIon(S, sim, k); OPS.addPattern(S, sim, { shape: 'rect', x, y: 0, w: 8, h: 8, depth: 3, I: P.nearestCurrent(k, 4000) }); }
     OPS.setIon(S, sim, 'Xe');
     sim.mill.start(); sim.invalidate('ion'); refresh();
-    note('Experiment · ion species', '<i>On the teaching instrument: at NUANCE, gallium is on the Helios 5 UC and xenon and oxygen on the Hydra.</i> Three 8 × 8 µm boxes, each asked to reach 3 µm (in silicon), milled with <b>gallium</b> (left), <b>xenon</b> (centre) and <b>oxygen</b> (right) at about 4 nA. Xenon sputters fastest per ion. Oxygen burns the carbon binder away several times faster than the oxide particles, so the particles stand proud: a <b>selective</b> mill. Watch the times in the pattern list, then look at the trenches in the SEM view.');
+    note('Experiment · ion species', '<i>On the teaching instrument, which has every ion species.</i> Three 8 × 8 µm boxes, each asked to reach 3 µm (in silicon), milled with <b>gallium</b> (left), <b>xenon</b> (centre) and <b>oxygen</b> (right) at about 4 nA. Xenon sputters fastest per ion. Oxygen burns the carbon binder away several times faster than the oxide particles, so the particles stand proud: a <b>selective</b> mill. Watch the times in the pattern list, then look at the trenches in the SEM view.');
   }
   if (id === 'channel') {
     OPS.specState(S, sim, 'ni');
@@ -715,8 +735,8 @@ const scenarioApi = {
   download: (b, n) => download(b, n),
   invalidateAll: () => { sim.invalidate('all'); refresh(); },
   applyFlat: (st) => {
-    // replays of sessions recorded before the NUANCE instruments ran on the teaching instrument
-    P.useInstrument(st.inst ?? 'generic'); S.inst = st.inst ?? 'generic';
+    // replays of sessions recorded before the instrument presets ran on the teaching instrument
+    S.inst = INSTRUMENTS[st.inst] ? st.inst : 'generic'; P.useInstrument(S.inst);
     if (st.mode && st.mode !== S.mode) OPS.modeState(S, sim, st.mode, S.mode);
     for (const [k, v] of Object.entries(st)) if (k !== 'mode' && k in S && k !== 'paused') S[k] = v;
     sim.invalidate('all'); refresh();
@@ -770,14 +790,15 @@ const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 function saveSession() {
   const state = Object.fromEntries(SESSION_KEYS.filter((k) => k !== 'mis').map((k) => [k, S[k]]));
   const patterns = sim.mill.patterns.filter((p) => p.kind !== 'img' && p.status === 'done').map((p) => ({ kind: p.kind, shape: p.shape, x: p.x, y: p.y, w: p.w, h: p.h, depth: p.depth, ion: p.ion, kV: p.kV, I: p.I, gas: p.gas, beam: p.beam, face: p.face, overtilt: p.overtilt, rocking: p.rocking }));
-  download(new Blob([JSON.stringify({ format: 'fib-view-session/1', saved: new Date().toISOString(), state, patterns, lamella: sim.lam }, null, 1)], { type: 'application/json' }), `fib-view-session-${stamp()}.json`);
+  download(new Blob([JSON.stringify({ format: 'fib-view-session/1', saved: new Date().toISOString(), state, ...(S.inst === 'custom' && INSTRUMENTS.custom ? { twin: INSTRUMENTS.custom.def } : {}), patterns, lamella: sim.lam }, null, 1)], { type: 'application/json' }), `fib-view-session-${stamp()}.json`);
   note('Session saved', 'The settings, the milled and deposited patterns and the lamella were saved. Load the file later to continue (the patterns are milled again on loading).');
 }
 function loadSessionFile(text) {
   const o = JSON.parse(text);
   if (!o.format?.startsWith('fib-view-session') || !o.state) throw new Error('not a FIB-view session');
   const st = o.state, d = defaultState(), mode = OPS.MODES.includes(st.mode) ? st.mode : S.mode;
-  // sessions saved before the NUANCE instruments were on the teaching instrument
+  // sessions saved before the instrument presets were on the teaching instrument
+  if (st.inst === 'custom' && o.twin) { const r = setTwin(o.twin); store('fibview.twin', JSON.stringify(r.inst.def)); }
   OPS.setInstrument(S, sim, INSTRUMENTS[st.inst] ? st.inst : 'generic');
   if (P.SPECIMENS[st.spec]) OPS.specState(S, sim, st.spec);
   // the mode first (it moves the stage and picks currents), then the saved values on top
@@ -869,6 +890,7 @@ function wire() {
   for (const ev of ['pointerup', 'pointercancel']) mic.addEventListener(ev, () => voice.stop());
   document.querySelectorAll('[data-fold]').forEach((b) => b.addEventListener('click', () => fold(b.dataset.fold)));
   for (const k of ['L', 'R']) if (store(`fib-fold${k}`) === '1') document.body.classList.add(`fold${k}`);
+  $('#fileTwin').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadTwinFile(await f.text()); } catch (err) { note(`Could not load ${esc(f.name)}`, esc(err.message)); } });
   $('#fileSession').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadSessionFile(await f.text()); } catch (err) { note(`Could not load ${esc(f.name)}`, esc(err.message)); } });
   $('#fileReplay').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { scn.loadReplay(await f.text()); } catch (err) { note(`Could not replay ${esc(f.name)}`, esc(err.message)); } });
   $('#infoMore').addEventListener('click', () => { infoOpen = !infoOpen; renderInfo(); });

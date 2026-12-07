@@ -90,9 +90,9 @@ export function parseCommand(raw, ctx = {}) {
   }
   if (/^(analy[sz]e|analysis|run (an |the )?analysis|measure (this|it))\b/.test(t)) return { ops: [{ op: 'analyze', v: null }] };
 
-  // the NUANCE instruments: "use the hydra", "switch to the helios 5", "helios 600", "teaching instrument"
+  // the instruments: "use the hydra", "switch to the helios 5", "teaching instrument", "my twin"
   if (has(/\b(hydra|plasma fib|pfib)\b/) && has(/\b(use|switch|go|change|load|move|to|on)\b/)) return { ops: [{ op: 'inst', v: 'hydra' }] };
-  if (has(/\bhelios\s*(600|six hundred|nanolab)\b/)) return { ops: [{ op: 'inst', v: 'h600' }] };
+  if (has(/\b(my|own|custom) (twin|instrument)\b/)) return { ops: [{ op: 'inst', v: 'custom' }] };
   if (has(/\bhelios\s*(5|five)\b|\bhelios uc\b/)) return { ops: [{ op: 'inst', v: 'h5uc' }] };
   if (has(/\b(teaching|generic) (instrument|dual beam|microscope)\b/)) return { ops: [{ op: 'inst', v: 'generic' }] };
 
@@ -291,7 +291,7 @@ export function describe(op) {
     case 'zoom': return op.f < 1 ? 'Zoom in' : 'Zoom out';
     case 'pattern': return `Pattern: ${SHAPE_NAMES[op.shape] ?? 'as set'}${op.w ? ` ${op.w} × ${op.h} µm` : ''}${op.depth ? `, ${op.depth} µm deep` : ''}${op.gas ? `, ${op.gas}` : ''}${op.start ? ' · started' : ''}`;
     case 'deposit': return `Deposit ${op.gas}${op.thick ? ` ${op.thick} µm` : ''} with the ${op.beam === 'e' ? 'electron' : 'ion'} beam`;
-    case 'inst': return `Instrument: ${({ h5uc: 'Helios 5 UC (Ga)', hydra: 'Helios 5 Hydra CX (plasma)', h600: 'Helios NanoLab 600 (Ga)', generic: 'teaching dual beam' })[op.v] ?? op.v}`;
+    case 'inst': return `Instrument: ${({ h5uc: 'Helios 5 UC (Ga)', hydra: 'Helios 5 Hydra CX (plasma)', custom: 'your own twin', generic: 'teaching dual beam' })[op.v] ?? op.v}`;
     case 'cryo': return op.v === 'next' ? 'Cryo lamella: next step' : op.v === 'mill' ? `Mill both boxes to ${op.target} nm${op.I ? ` at ${fmtI(op.I)}` : ''}` : op.v === 'coat' ? 'Sputter coat' : 'New cryo lamella';
     case 'lam': return op.v === 'next' ? 'Lamella: next step' : op.v === 'thin' ? `Thin the lamella to ${op.target} nm` : `Polish at ${op.kV} kV`;
     case 'action': return op.said ?? op.v;

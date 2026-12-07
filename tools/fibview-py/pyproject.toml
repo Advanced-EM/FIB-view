@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Script the FIB-view dual-beam (FIB-SEM) simulator from Python: headless, or driving an open exhibit."
 readme = "README.md"
 requires-python = ">=3.9"
+authors = [{ name = "Roberto dos Reis" }]
 license = { text = "All rights reserved; license to be decided. See LICENSE in the repository." }
 dependencies = ["numpy>=1.22"]
 

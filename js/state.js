@@ -1,7 +1,7 @@
 // The exhibit's state: defaults, and the keys a saved session (or a replay) restores.
 export function defaultState() {
   return {
-    // the NUANCE instrument being modelled (js/instruments.js): h5uc, hydra, h600, or generic (teaching)
+    // the instrument being modelled (js/instruments.js): h5uc, hydra, custom (your own twin), or generic (teaching)
     inst: 'generic',
     mode: 'se', clarity: 'edu', spec: 'chip', fov: 40, cx: 0, cy: 0, tilt: 0, ez: 0, coated: false,
     // electron column

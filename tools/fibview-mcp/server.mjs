@@ -62,7 +62,8 @@ const safe = (fn) => async (args) => { try { return await fn(args); } catch (e) 
 
 // ------------------------------------------------------------------ settings → operations (the same ops as voice commands)
 const settings = {
-  instrument: z.enum(['h5uc', 'hydra', 'h600', 'generic']).optional().describe('the NUANCE (Northwestern) dual beam to model: h5uc = Helios 5 UC (Ga⁺, 1 pA–100 nA); hydra = Helios 5 Hydra CX plasma FIB (Xe/Ar/O/N, 1 pA–2.5 µA, EBSD, cryo stage); h600 = Helios NanoLab 600 (Ga⁺, to 21 nA); generic = teaching instrument with everything'),
+  twin: z.record(z.string(), z.any()).optional().describe('your own digital twin, a fib-view-twin/1 object (as saved by the exhibit): ions, ionKV, ionCurrents {ion: [pA,…]}, fibRes {ion: nm}, semRes [[kV, nm],…], uc, eds (mm², 0 = none), ebsd, gis, etch, cryo (min °C or null), modes; switches to it'),
+  instrument: z.enum(['h5uc', 'hydra', 'generic']).optional().describe('the instrument preset to model: h5uc = Helios 5 UC (Ga⁺, 1 pA–100 nA); hydra = Helios 5 Hydra CX plasma FIB (Xe/Ar/O/N, 1 pA–2.5 µA, EBSD, cryo stage); generic = teaching instrument with everything'),
   mode: z.enum(MODES).optional().describe('se, inlens, bse, ebsd, tkd, eds (electron beam); fib (ion image), mill, gis (deposition); sv (slice & view), lam (lamella), cryo (cryo lamella of frozen cells); mc (Monte Carlo)'),
   specimen: z.enum(SPEC_KEYS).optional().describe('chip (microchip), ni (polished nickel), sn (tin on carbon), nmc (Li-ion cathode), xs (chip lamella), cell (yeast plunge-frozen on a grid, cryo), hpf (high-pressure-frozen yeast, cryo)'),
   ion: z.enum(ION_KEYS).optional().describe('Ga (liquid-metal source) or Xe, Ar, N, O (plasma source)'),
@@ -82,6 +83,7 @@ const settings = {
 function toOps(a) {
   const ops = [];
   if (a.instrument) ops.push({ op: 'inst', v: a.instrument });
+  if (a.twin) ops.push({ op: 'twin', v: a.twin });
   if (a.specimen) ops.push({ op: 'spec', v: a.specimen });
   if (a.mode) ops.push({ op: 'mode', v: a.mode });
   if (a.ion) ops.push({ op: 'chip', k: 'ion', v: a.ion });
@@ -156,7 +158,7 @@ server.registerTool('cryo_lamella', {
   title: 'Prepare a cryo lamella (headless)',
   description: 'Make an on-grid cryo lamella from yeast cells in vitreous ice: sputter coat, cold GIS organometallic Pt, milling angle, optional micro-expansion joints, then milling passes (each: current and target thickness) and a final sputter coat. Returns the true result after each pass and at the end: thickness (and t/λ for cryo-ET), damaged layers, devitrification (beam heating or a warm stage), ice contamination, bending, instrument time and a verdict.',
   inputSchema: {
-    instrument: z.enum(['hydra', 'generic']).optional().describe('hydra (default: the NUANCE cryo stage is on the Hydra plasma FIB, so Xe, Ar, O or N) or generic (teaching instrument, which also allows Ga)'),
+    instrument: z.enum(['hydra', 'generic']).optional().describe('hydra (default: the preset with a cryo stage is the Hydra plasma FIB, so Xe, Ar, O or N) or generic (teaching instrument, which also allows Ga)'),
     ion: z.enum(ION_KEYS).optional().describe('Xe (default on the Hydra), Ar, O, N; Ga only on the generic instrument'), ion_kV: z.number().min(1).max(30).optional(),
     milling_angle_deg: z.number().min(5).max(30).optional(), relief_cuts: z.boolean().optional(), gis_s: z.number().min(0).max(120).optional(), sputter_s: z.number().min(0).max(120).optional(),
     stage_temp_C: z.number().min(-196).max(20).optional(), anticontaminator: z.boolean().optional(),

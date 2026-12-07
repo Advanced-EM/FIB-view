@@ -23,7 +23,7 @@ python3 hf/build_dataset.py pilot/*.json --out build/fib-view-training --push rm
 ```
 
 This creates the dataset **private** (pass `--public` to change that later, or flip it on the Hub). To push
-under the Northwestern organization, use `Northwestern/fib-view-training`. Run the same command again whenever
+under an organization, use `<organization>/fib-view-training`. Run the same command again whenever
 new files arrive. Duplicate sessions are kept once, and invalid files are listed and skipped.
 
 ## 2. Live collection (after ethics approval)

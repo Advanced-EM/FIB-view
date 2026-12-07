@@ -173,7 +173,7 @@ export function changeText(key, S, sim) {
     case 'cryoI': case 'cryoTarget': return ['Milling pass', `Next: both boxes at <b>${I(S.cryoI)}</b> toward <b>${Math.round(S.cryoTarget)} nm</b>. The slab can only take so much beam power: keep the current below about half the thickness in nm (pA), e.g. 100 pA at 400 nm, 30 pA at 200 nm.`];
     case 'inst': {
       const inst = P.instrument();
-      if (inst.key === 'generic') return ['Teaching dual beam', `${inst.role} Choose one of the NUANCE instruments to work within what a real one can do.`];
+      if (inst.key === 'generic') return ['Teaching dual beam', `${inst.role} Choose a preset or your own twin to work within what a real instrument can do.`];
       return [inst.name, `${inst.role} <b>${inst.ions.map((k) => P.ION[k].name).join(', ')}</b> ions, ${P.fmtCurrent(P.ION[inst.ions[0]].currents[0])} – ${P.fmtCurrent(P.ION[inst.ions[0]].currents.at(-1))}; SEM resolution ${inst.semRes.map(([kV, r]) => `${r} nm at ${kV} kV`).join(', ')}. ${inst.eds ? `EDS: ${inst.eds.name}. ` : 'No EDS. '}${inst.ebsd ? `EBSD: ${inst.ebsd}. ` : ''}${inst.cryo ? `${inst.cryo.note}. ` : ''}Press <b>Spec sheet</b> for the details and their sources.`];
     }
     case 'mode': return null;
@@ -185,7 +185,7 @@ export function dataRows(S, sim) {
   const pr = sim.probe, m = under(sim);
   const inst = P.instrument();
   const rows = [
-    ['Instrument', inst.key === 'generic' ? inst.name : `${inst.name} (NUANCE)`],
+    ['Instrument', inst.name],
     ['Accelerating voltage', `${S.kV} kV`],
     ['Probe current', S.current >= 1000 ? `${f1(S.current / 1000)} nA` : `${Math.round(S.current)} pA`],
     ['Convergence α', `${f1(pr.alpha * 1000)} mrad`],

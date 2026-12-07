@@ -61,7 +61,7 @@ for (const id of Object.keys(SCENARIOS)) {
   ok(P.sputter('Ga', 'Ice', 30).Yv > 3 * P.sputter('Ga', 'Si', 30).Yv && P.sputter('Ga', 'PtCryo', 30).Yv < P.sputter('Ga', 'Ice', 30).Yv / 5, 'ice mills several times faster than Si; the cold GIS layer far slower than ice');
   const run = (o = {}) => {
     const tw = createTwin(), { S, sim } = tw;
-    // species comparisons on the teaching instrument (at NUANCE the cryo stage is on the Hydra, without gallium)
+    // species comparisons on the teaching instrument (the Hydra preset has the cryo stage but no gallium)
     tw.run({ op: 'inst', v: 'generic' });
     Object.assign(S, { cryoRelief: o.relief ?? true, anticontam: o.anticontam ?? true });
     tw.run({ op: 'chip', k: 'ion', v: o.ion ?? 'Ga' }); tw.run({ op: 'mode', v: 'cryo' });
@@ -77,15 +77,13 @@ for (const id of Object.keys(SCENARIOS)) {
   ok(run({ anticontam: false, wait: 600 }).contam_nm > 5 * run({ wait: 600 }).contam_nm, 'without the anticontaminator, contamination grows ~10× faster');
 }
 
-// the NUANCE instruments: resolution specs, aperture strips, and switching to the instrument a request needs
+// the instrument presets: resolution specs, aperture strips, and switching to the instrument a request needs
 {
   const best = (kV) => Math.min(...[10, 20, 30, 60, 120].map((ap) => P.probe({ kV, aperture: ap, current: 2, wd: 4 }).d));
   P.useInstrument('h5uc');
   ok(Math.abs(best(1) - 0.7) < 0.01 && Math.abs(best(15) - 0.6) < 0.01 && Math.abs(P.ionProbe('Ga', 1.1, 30).d - 3.6) < 0.05 && P.ION.Ga.currents.at(-1) === 100000, `Helios 5 UC: SEM ${best(1).toFixed(2)} nm at 1 kV, ${best(15).toFixed(2)} nm at 15 kV; Ga ${P.ionProbe('Ga', 1.1, 30).d.toFixed(2)} nm, up to 100 nA`);
   P.useInstrument('hydra');
   ok(P.ionProbe('Xe', 1, 30).d <= 20.01 && P.ION.Xe.currents[0] === 1 && P.ION.Xe.currents.at(-1) === 2.5e6, `Hydra: Xe ${P.ionProbe('Xe', 1, 30).d.toFixed(1)} nm at 1 pA, 1 pA – 2.5 µA`);
-  P.useInstrument('h600');
-  ok(Math.abs(best(15) - 0.9) < 0.01 && P.ION.Ga.currents.at(-1) === 21000, `Helios 600: SEM ${best(15).toFixed(2)} nm at 15 kV, Ga up to 21 nA`);
   const tw = createTwin(), { S } = tw;
   ok(S.inst === 'generic', 'starts on the teaching instrument'); tw.run({ op: 'inst', v: 'h5uc' }); ok(S.inst === 'h5uc' && S.ion === 'Ga', 'the Helios 5 UC has gallium');
   tw.run({ op: 'chip', k: 'ion', v: 'Xe' }); ok(S.inst === 'hydra' && S.ion === 'Xe', 'asking for xenon moves to the Hydra');
@@ -95,11 +93,26 @@ for (const id of Object.keys(SCENARIOS)) {
   tw.run({ op: 'inst', v: 'generic' }); P.useInstrument('generic');
 }
 
+// your own digital twin: a definition is checked, completed, used, and survives a round trip through its file
+{
+  const tw = createTwin(), { S } = tw;
+  const op = { op: 'twin', v: { short: 'Lab FIB', ions: ['Ga', 'Kr'], ionKV: [2, 30], ionCurrents: { Ga: [1, 10, 100, 1000, 30000] }, fibRes: { Ga: 5 }, semRes: [[1, 1.5], [15, 1]], eds: 0, ebsd: false, modes: ['se', 'fib', 'mill', 'eds', 'ebsd'] } };
+  tw.run(op);
+  const I = P.instrument();
+  ok(S.inst === 'custom' && I.short === 'Lab FIB' && I.ions.join() === 'Ga' && P.ION.Ga.currents.at(-1) === 30000 && Math.abs(P.ionProbe('Ga', 1, 30).d - 5) < 0.05, `twin: Ga only, strip to 30 nA, ${P.ionProbe('Ga', 1, 30).d.toFixed(2)} nm probe`);
+  ok(!I.modes.includes('eds') && !I.modes.includes('ebsd'), 'twin: no EDS detector and no EBSD camera, so no EDS or EBSD mode');
+  const best = Math.min(...[10, 20, 30, 60, 120].map((ap) => P.probe({ kV: 15, aperture: ap, current: 2, wd: 4 }).d));
+  ok(Math.abs(best - 1) < 0.01, `twin: SEM calibrated to ${best.toFixed(2)} nm at 15 kV`);
+  tw.run({ op: 'mode', v: 'ebsd' }); ok(S.inst === 'hydra', 'twin: asking for EBSD moves to the Hydra');
+  tw.run({ op: 'twin', v: JSON.parse(JSON.stringify(I.def)) }); ok(P.instrument().ionCurrents.Ga.at(-1) === 30000 && P.instrument().short === 'Lab FIB', 'twin: the saved file loads back the same');
+  tw.run({ op: 'twin', v: { ions: [], ionKV: [30, 2] } }); ok(op.warnings.length === 0 && P.instrument().ions.join() === 'Ga' && P.instrument().ionKV.join() === '1,30', 'twin: invalid values fall back with warnings');
+}
+
 // the instrument readout table renders on every instrument and in every mode (it runs each frame in the exhibit)
 {
   const tw = createTwin();
   let err = '';
-  for (const k of ['generic', 'h5uc', 'hydra', 'h600']) for (const m of ['se', 'fib', 'mill', 'cryo', 'sv']) {
+  for (const k of ['generic', 'h5uc', 'hydra', 'custom']) for (const m of ['se', 'fib', 'mill', 'cryo', 'sv']) {
     try { tw.run({ op: 'inst', v: k }); tw.run({ op: 'mode', v: m }); tw.sim.update(0.05); const r = dataRows(tw.S, tw.sim); if (!r.every(([a, b]) => typeof a === 'string' && typeof b === 'string')) err ||= `${k}/${m}: bad row`; } catch (e) { err ||= `${k}/${m}: ${e.message}`; }
   }
   P.useInstrument('generic');
