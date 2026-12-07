@@ -844,7 +844,7 @@ function wire() {
   { const hero = $('.hero'), fit = () => document.documentElement.style.setProperty('--heroB', `${Math.round(hero.getBoundingClientRect().bottom)}px`); new ResizeObserver(fit).observe(hero); addEventListener('resize', fit); fit(); }
   if (SUPPORT.coffee) { $('#btnCoffee').href = SUPPORT.coffee; $('#btnCoffee').hidden = false; }
   $('#btnNews').addEventListener('click', () => {
-    $('#newsBody').innerHTML = `<p>New modes, training tasks, guides and the TEM-view Console: get an email when they ship (one list for the TEM, SEM and FIB exhibits).</p>
+    $('#newsBody').innerHTML = `<p>New FIB-view modes, training tasks, guides and instrument twins: get an email when they ship.</p>
       ${SUPPORT.subscribe ? `<form id="newsForm" class="newsform" novalidate>
         <label>Name<input name="name" autocomplete="name" required maxlength="100"></label>
         <label>Email<input type="email" name="email" placeholder="you@example.org" autocomplete="email" required></label>
