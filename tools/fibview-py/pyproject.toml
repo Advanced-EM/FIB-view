@@ -26,3 +26,8 @@ packages = ["fibview"]
 
 [tool.setuptools.package-data]
 fibview = ["driver.mjs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# the tests are synchronous; keep a globally installed pytest-asyncio from loading (and warning about its loop scope)
+addopts = "-p no:asyncio"
