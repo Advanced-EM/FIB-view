@@ -7,11 +7,11 @@
 //   url: 'https://fib-view-collector.<subdomain>.workers.dev/submit', dataset: 'rmsreis/fib-view-training'
 // support: the "Buy me a coffee" and "Subscribe for news" buttons at the top left. coffee is a full
 // https://buymeacoffee.com/<name> address (the button stays hidden while it is empty); subscribe is the collector's
-// /subscribe endpoint (shared with TEM-view: one mailing list for the exhibits); empty hides the form.
+// /subscribe endpoint (FIB-view's own mailing list, on its collector); empty hides the form.
 export const SUPPORT = {
   coffee: 'https://buymeacoffee.com/rmsreis',
   newsletter: '',
-  subscribe: 'https://tem-view-collector.tem-view.workers.dev/subscribe',
+  subscribe: 'https://fib-view-collector.tem-view.workers.dev/subscribe',
   repo: 'https://github.com/Advanced-EM/FIB-view',
 };
 

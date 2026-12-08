@@ -33,13 +33,14 @@ stored. The free plan allows 100,000 requests per day.
 The exhibit's "Subscribe for news" form posts the visitor's email to `/subscribe`. The address is stored in a
 Cloudflare KV namespace that only your Cloudflare account can read. It never goes to the public dataset.
 
-Set it up once:
+FIB-view has its own list, separate from TEM-view's. Its namespace (`fib-view-subscribers`) is already bound in
+`wrangler.toml`. To set it up on another Cloudflare account:
 
 ```bash
-npx wrangler kv namespace create SUBSCRIBERS
+npx wrangler kv namespace create fib-view-subscribers
 ```
 
-Paste the `id` it prints into `wrangler.toml` (replacing `PASTE_THE_ID_HERE`), then run `npx wrangler deploy`.
+Paste the `id` it prints into the `SUBSCRIBERS` binding in `wrangler.toml`, then run `npx wrangler deploy`.
 The status page (`/`) then shows `"mailing_list": true`.
 
 Each subscriber gives a name, an email, an optional institution, and a role: student, staff, faculty or
