@@ -30,6 +30,6 @@ ok((await post(sample)).status === 502, 'hub failure reported');
 r = await worker.fetch(new Request('https://x.workers.dev/'), env);
 ok((await r.json()).dry_run === false, 'status page');
 
-// the mailing list lives on the TEM-view collector: here /subscribe answers 503
+// without the SUBSCRIBERS KV binding (as in this env), /subscribe answers 503
 r = await worker.fetch(new Request('https://x.workers.dev/subscribe', { method: 'POST', body: JSON.stringify({ email: 'a@example.org', name: 'A', role: 'student' }), headers: { origin: 'http://localhost:8768' } }), env);
-ok(r.status === 503, 'no mailing list on this collector');
+ok(r.status === 503, 'no mailing list without the SUBSCRIBERS binding');
